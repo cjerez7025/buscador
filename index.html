@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enviar Ubicación</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+        }
+        h1 {
+            color: #333;
+            font-size: 22px;
+            margin-bottom: 15px;
+        }
+        .emoji {
+            font-size: 60px;
+            margin: 15px 0;
+        }
+        p {
+            color: #666;
+            font-size: 15px;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 18px 30px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            width: 100%;
+            margin: 10px 0;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            font-size: 14px;
+            line-height: 1.5;
+            display: none;
+        }
+        .status.info {
+            background: #e3f2fd;
+            color: #1976d2;
+            display: block;
+        }
+        .status.loading {
+            background: #fff3e0;
+            color: #f57c00;
+            display: block;
+        }
+        .status.error {
+            background: #ffebee;
+            color: #c62828;
+            display: block;
+        }
+        .status.success {
+            background: #e8f5e9;
+            color: #2e7d32;
+            display: block;
+        }
+        .debug {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 15px;
+            font-size: 12px;
+            color: #666;
+            text-align: left;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="emoji">📍</div>
+        <h1>Compartir Ubicación</h1>
+        <p id="mensaje">Presiona el botón para compartir tu ubicación</p>
+        
+        <button id="btnUbicacion">
+            📍 Enviar Mi Ubicación
+        </button>
+        
+        <div id="status" class="status info">
+            Esperando que presiones el botón...
+        </div>
+        
+        <div id="debug" class="debug"></div>
+    </div>
+
+    <script>
+        // ===== CONFIGURA TU NÚMERO AQUÍ =====
+        const NUMERO_DESTINO = '56942229660'; // CAMBIA ESTO
+        // ====================================
+        
+        const btn = document.getElementById('btnUbicacion');
+        const statusDiv = document.getElementById('status');
+        const debugDiv = document.getElementById('debug');
+        
+        // Log de debug
+        function log(mensaje) {
+            console.log(mensaje);
+            debugDiv.innerHTML += mensaje + '<br>';
+            debugDiv.style.display = 'block';
+        }
+        
+        function mostrarEstado(mensaje, tipo) {
+            statusDiv.textContent = mensaje;
+            statusDiv.className = 'status ' + tipo;
+        }
+        
+        // Verificar soporte al cargar
+        window.onload = function() {
+            log('Página cargada');
+            
+            if (!navigator.geolocation) {
+                mostrarEstado('❌ Tu navegador no soporta geolocalización', 'error');
+                btn.disabled = true;
+                log('ERROR: Geolocalización no disponible');
+            } else {
+                log('Geolocalización disponible ✓');
+                
+                // Verificar si estamos en HTTPS o localhost
+                const isSecure = location.protocol === 'https:' || location.hostname === 'localhost';
+                if (!isSecure) {
+                    mostrarEstado('⚠️ Advertencia: Esta página necesita HTTPS para funcionar correctamente', 'error');
+                    log('ADVERTENCIA: No estamos en HTTPS');
+                }
+            }
+        };
+        
+        // Evento del botón
+        btn.addEventListener('click', function() {
+            log('Botón presionado');
+            obtenerUbicacion();
+        });
+        
+        function obtenerUbicacion() {
+            log('Iniciando obtención de ubicación...');
+            
+            // Deshabilitar botón
+            btn.disabled = true;
+            btn.textContent = '⏳ Obteniendo ubicación...';
+            mostrarEstado('Solicitando permiso de ubicación...', 'loading');
+            
+            const opciones = {
+                enableHighAccuracy: true,
+                timeout: 20000,
+                maximumAge: 0
+            };
+            
+            log('Llamando a getCurrentPosition...');
+            
+            navigator.geolocation.getCurrentPosition(
+                // ÉXITO
+                function(position) {
+                    log('¡Ubicación obtenida!');
+                    log('Lat: ' + position.coords.latitude);
+                    log('Lon: ' + position.coords.longitude);
+                    
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    const precision = Math.round(position.coords.accuracy);
+                    
+                    const googleMapsUrl = `https://www.google.com/maps?q=${lat},${lon}`;
+                    const mensajeWhatsApp = `Mi ubicación:\n${googleMapsUrl}\n(Precisión: ${precision}m)`;
+                    
+                    mostrarEstado('✅ Ubicación obtenida. Abriendo WhatsApp...', 'success');
+                    
+                    log('Preparando link de WhatsApp...');
+                    const whatsappUrl = `https://wa.me/${NUMERO_DESTINO}?text=${encodeURIComponent(mensajeWhatsApp)}`;
+                    log('URL: ' + whatsappUrl);
+                    
+                    setTimeout(function() {
+                        log('Redirigiendo a WhatsApp...');
+                        window.location.href = whatsappUrl;
+                    }, 1500);
+                },
+                // ERROR
+                function(error) {
+                    log('ERROR al obtener ubicación');
+                    log('Código de error: ' + error.code);
+                    log('Mensaje: ' + error.message);
+                    
+                    btn.disabled = false;
+                    btn.textContent = '🔄 Intentar Nuevamente';
+                    
+                    let mensajeError = '';
+                    switch(error.code) {
+                        case 1: // PERMISSION_DENIED
+                            mensajeError = '❌ Permiso denegado. Debes permitir el acceso a la ubicación en tu navegador.';
+                            log('Usuario denegó el permiso');
+                            break;
+                        case 2: // POSITION_UNAVAILABLE
+                            mensajeError = '❌ No se pudo obtener la ubicación. Verifica que tengas GPS/WiFi activado.';
+                            log('Posición no disponible');
+                            break;
+                        case 3: // TIMEOUT
+                            mensajeError = '❌ Tiempo agotado. Intenta de nuevo.';
+                            log('Timeout');
+                            break;
+                        default:
+                            mensajeError = '❌ Error desconocido: ' + error.message;
+                    }
+                    
+                    mostrarEstado(mensajeError, 'error');
+                },
+                opciones
+            );
+        }
+    </script>
+</body>
+</html>
